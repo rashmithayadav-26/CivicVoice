@@ -19,6 +19,10 @@ CivicVoice helps citizens report local civic problems, explore reported issues, 
 
 ![CivicVoice Report Page](public/civicvoice-report.png.png)
 
+### 4. Admin Dashboard
+
+![CivicVoice Admin Dashboard](public/civicvoice-admin.png.png)
+
 ## ✨ Features
 
 - **Report Issues:** Submit civic complaints with descriptions, categories, locations, and photos.
