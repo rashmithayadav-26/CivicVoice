@@ -7,7 +7,13 @@ CivicVoice helps citizens report local civic problems, explore reported issues, 
 
 ## 📸 Application Preview
 
+### 1. Homepage
+
 ![CivicVoice Homepage](public/civicvoice-home.png.png)
+
+### 2. Explore Issues & Interactive Map
+
+![CivicVoice Explore Issues](public/civicvoice-issues.png.png)
 
 ## ✨ Features
 
@@ -55,7 +61,7 @@ NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
 ```
 
-Use your own Supabase project credentials. Never commit secret or service-role keys.
+Never commit secret or service-role keys.
 
 ### 4. Start the development server
 
@@ -85,7 +91,7 @@ B.Tech Computer Science and Engineering (AI & ML)
 
 GitHub: [@rashmithayadav-26](https://github.com/rashmithayadav-26)
 
-**Repository:** [CivicVoice on GitHub](https://github.com/rashmithayadav-26/CivicVoice)
+**Repository:** [CivicVoice](https://github.com/rashmithayadav-26/CivicVoice)
 
 ---
 
