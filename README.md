@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CivicVoice 🏙️
 
-## Getting Started
+**A community-driven civic issue reporting and complaint tracking platform.**
 
-First, run the development server:
+CivicVoice helps citizens report local civic problems, explore reported issues, support community concerns, and track complaint resolution.
+
+## ✨ Features
+
+- **Report Issues:** Submit civic complaints with descriptions, categories, locations, and photos.
+- **Explore Issues:** Browse, search, filter, and sort reported complaints.
+- **Location Mapping:** View reported issues on an interactive map.
+- **Community Support:** Support issues that need attention.
+- **Complaint Tracking:** Monitor complaint status from reporting to resolution.
+- **My Complaints:** View your submitted complaints.
+- **Notifications:** Receive updates when complaint statuses change or issues receive support.
+- **User Profiles:** Manage your profile information.
+- **Admin Dashboard:** Authorized administrators can review complaints and update their status.
+
+## 🛠️ Tech Stack
+
+- **Frontend:** Next.js, React, TypeScript
+- **Styling:** Tailwind CSS
+- **Backend & Database:** Supabase
+- **Authentication:** Supabase Auth
+- **Storage:** Supabase Storage
+- **Maps:** React Leaflet, OpenStreetMap
+- **Version Control:** Git and GitHub
+
+## 🚀 Getting Started
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/rashmithayadav-26/CivicVoice.git
+cd CivicVoice
+```
+
+### 2. Install dependencies
+
+```bash
+npm install
+```
+
+### 3. Configure environment variables
+
+Create a `.env.local` file in the project root:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
+```
+
+Use your own Supabase project credentials. Never commit secret or service-role keys.
+
+### 4. Start the development server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 🔐 Security
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Authentication required for complaint submission.
+- Row Level Security (RLS) policies protect database operations.
+- Admin permissions are checked before complaint status updates.
+- Photo uploads are restricted by user folder, file type, and file size.
+- Environment variables are excluded from Git.
 
-## Learn More
+## 🎯 Project Objective
 
-To learn more about Next.js, take a look at the following resources:
+CivicVoice aims to encourage community participation and improve visibility into local civic problems through transparent reporting and complaint tracking.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 👩‍💻 Developer
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**Rashmitha Yadav**
 
-## Deploy on Vercel
+B.Tech Computer Science and Engineering (AI & ML)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+GitHub: [@rashmithayadav-26](https://github.com/rashmithayadav-26)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+*Built as a learning project to explore full-stack web development, authentication, databases, and real-world problem solving.*
