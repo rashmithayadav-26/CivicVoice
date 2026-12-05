@@ -4,6 +4,10 @@
 
 CivicVoice helps citizens report local civic problems, explore reported issues, support community concerns, and track complaint resolution.
 
+## 📸 Application Preview
+
+![CivicVoice Homepage](public/civicvoice-home.png)
+
 ## ✨ Features
 
 - **Report Issues:** Submit civic complaints with descriptions, categories, locations, and photos.
@@ -79,6 +83,8 @@ CivicVoice aims to encourage community participation and improve visibility into
 B.Tech Computer Science and Engineering (AI & ML)
 
 GitHub: [@rashmithayadav-26](https://github.com/rashmithayadav-26)
+
+**Repository:** [CivicVoice on GitHub](https://github.com/rashmithayadav-26/CivicVoice)
 
 ---
 
