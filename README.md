@@ -1,3 +1,4 @@
+
 # CivicVoice 🏙️
 
 **A community-driven civic issue reporting and complaint tracking platform.**
@@ -6,7 +7,7 @@ CivicVoice helps citizens report local civic problems, explore reported issues, 
 
 ## 📸 Application Preview
 
-![CivicVoice Homepage](public/civicvoice-home.png)
+![CivicVoice Homepage](public/civicvoice-home.png.png)
 
 ## ✨ Features
 
@@ -62,7 +63,7 @@ Use your own Supabase project credentials. Never commit secret or service-role k
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open http://localhost:3000 in your browser.
 
 ## 🔐 Security
 
