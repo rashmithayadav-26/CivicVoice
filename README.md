@@ -1,9 +1,12 @@
-
 # CivicVoice 🏙️
 
 **A community-driven civic issue reporting and complaint tracking platform.**
 
 CivicVoice helps citizens report local civic problems, explore reported issues, support community concerns, and track complaint resolution.
+
+## 🌐 Live Demo
+
+**[Try CivicVoice here](https://civic-voice-coral-eta.vercel.app/)**
 
 ## 📸 Application Preview
 
@@ -98,8 +101,6 @@ CivicVoice aims to encourage community participation and improve visibility into
 B.Tech Computer Science and Engineering (AI & ML)
 
 GitHub: [@rashmithayadav-26](https://github.com/rashmithayadav-26)
-
-**Repository:** [CivicVoice](https://github.com/rashmithayadav-26/CivicVoice)
 
 ---
 
