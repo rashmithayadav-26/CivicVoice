@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -15,6 +14,7 @@ type Issue = {
   status: string;
   created_at: string;
   supporters: number;
+  proof_path: string | null;
 };
 
 export default function MyComplaintsPage() {
@@ -78,6 +78,24 @@ export default function MyComplaintsPage() {
       subscription.unsubscribe();
     };
   }, [router]);
+
+  async function respond(id: number, approve: boolean) {
+    const { error } = await supabase.rpc("respond_resolution", {
+      p_id: id,
+      p_approve: approve,
+    });
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    setIssues((list) =>
+      list.map((i) =>
+        i.id === id ? { ...i, status: approve ? "Resolved" : "Disputed" } : i
+      )
+    );
+  }
 
   if (authChecking) {
     return (
@@ -196,6 +214,36 @@ export default function MyComplaintsPage() {
                       alt={issue.title}
                       className="mt-4 h-48 w-full rounded-lg object-cover"
                     />
+                  )}
+
+                  {issue.proof_path && (
+                    <>
+                      <p className="mt-4 text-sm font-semibold text-slate-700">
+                        After (field staff photo)
+                      </p>
+                      <img
+                        src={supabase.storage.from("issue-photos").getPublicUrl(issue.proof_path).data.publicUrl}
+                        alt="Resolution proof"
+                        className="mt-2 h-48 w-full rounded-lg object-cover"
+                      />
+                    </>
+                  )}
+
+                  {issue.status === "Awaiting Confirmation" && (
+                    <div className="mt-4 flex gap-3">
+                      <button
+                        onClick={() => respond(issue.id, true)}
+                        className="rounded-lg bg-green-700 px-4 py-2 font-semibold text-white"
+                      >
+                        Confirm fixed
+                      </button>
+                      <button
+                        onClick={() => respond(issue.id, false)}
+                        className="rounded-lg bg-red-50 px-4 py-2 font-semibold text-red-700"
+                      >
+                        Dispute
+                      </button>
+                    </div>
                   )}
 
                   <div className="mt-5 flex items-center justify-between border-t pt-4">
