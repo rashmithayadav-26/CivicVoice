@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
@@ -19,12 +18,14 @@ type Issue = {
   created_at: string;
   supporters: number;
   user_id: string | null;
+  proof_path: string | null;
 };
 
 const statuses = [
   "Reported",
   "Under Review",
   "In Progress",
+  "Awaiting Confirmation",
   "Resolved",
 ];
 
@@ -204,7 +205,11 @@ function IssueDetailsContent() {
     );
   }
 
-  const currentStatusIndex = statuses.indexOf(issue.status);
+  // A disputed complaint goes back to "In Progress" on the timeline
+  const currentStatusIndex = statuses.indexOf(
+    issue.status === "Disputed" ? "In Progress" : issue.status
+  );
+  const locked = ["Awaiting Confirmation", "Resolved"].includes(issue.status);
 
   return (
     <main className="min-h-screen bg-slate-50 px-6 py-12 text-black">
@@ -253,6 +258,19 @@ function IssueDetailsContent() {
             </div>
           )}
 
+          {issue.proof_path && (
+            <div className="mt-6">
+              <h2 className="mb-3 font-bold text-slate-900">
+                Resolution Photo (field staff)
+              </h2>
+              <img
+                src={supabase.storage.from("issue-photos").getPublicUrl(issue.proof_path).data.publicUrl}
+                alt="Resolution proof"
+                className="max-h-[450px] w-full rounded-xl bg-slate-100 object-contain"
+              />
+            </div>
+          )}
+
           <div className="mt-6 border-t pt-5">
             <h2 className="text-xl font-bold text-slate-900">
               Complaint Status Tracking
@@ -288,7 +306,7 @@ function IssueDetailsContent() {
               ))}
             </div>
 
-            {isAdmin && (
+            {isAdmin && !locked && (
               <>
                 <button
                   onClick={() => setAdminMode(!adminMode)}
@@ -311,7 +329,10 @@ function IssueDetailsContent() {
                       onChange={(e) => updateStatus(e.target.value)}
                       className="mt-4 w-full rounded-lg border border-slate-400 bg-white p-3 text-black"
                     >
-                      {statuses.map((status) => (
+                      {issue.status === "Disputed" && (
+                        <option value="Disputed">Disputed</option>
+                      )}
+                      {statuses.slice(0, 3).map((status) => (
                         <option
                           key={status}
                           value={status}
