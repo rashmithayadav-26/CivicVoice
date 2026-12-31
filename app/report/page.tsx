@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -137,7 +136,8 @@ export default function ReportPage() {
           "Location access denied or unavailable. Please try again."
         );
         setGettingLocation(false);
-      }
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   }
 
@@ -175,6 +175,11 @@ export default function ReportPage() {
         selectedPhoto.size > MAX_PHOTO_SIZE)
     ) {
       setMessage("Please select a JPG, PNG or WebP image smaller than 5 MB.");
+      return;
+    }
+
+    if (latitude === null || longitude === null) {
+      setMessage("Please tap Get Current Location while at the issue spot.");
       return;
     }
 
@@ -251,34 +256,6 @@ export default function ReportPage() {
       }
 
       issueSaved = true;
-
-      const newIssue = {
-        id: data.id,
-        title: cleanTitle,
-        category: cleanCategory,
-        location: cleanLocation,
-        latitude,
-        longitude,
-        description: cleanDescription,
-        photoName,
-        photoData: photoPreview,
-        photoUrl,
-        status: data.status,
-        date: new Date().toLocaleDateString(),
-        supporters: data.supporters,
-        user_id: user.id,
-      };
-
-      const existingIssues = JSON.parse(
-        localStorage.getItem("civicvoice-issues") || "[]"
-      );
-
-      existingIssues.push(newIssue);
-
-      localStorage.setItem(
-        "civicvoice-issues",
-        JSON.stringify(existingIssues)
-      );
 
       setMessage("Your complaint and photo were saved successfully!");
 
@@ -457,6 +434,7 @@ export default function ReportPage() {
               <input
                 ref={fileInputRef}
                 type="file"
+                capture="environment"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={handlePhotoChange}
                 className="w-full rounded-lg border border-slate-300 bg-white p-3 text-black"
