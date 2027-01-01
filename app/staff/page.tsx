@@ -3,7 +3,30 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
-type Issue = { id: number; title: string; location: string; status: string };
+type Issue = { id: number; title: string; location: string; status: string; description: string; photo_url: string | null; category: string; subcategory: string | null; supporters: number | null; created_at: string };
+
+const DANGER = /live electrical|manholes|deep pits|fallen trees|sewage|burst/i;
+const LABELS = ["🔴 Emergency", "🟠 High", "🟢 Normal"];
+
+// 0 = most urgent
+function priority(i: Issue) {
+  if (i.category === "Public Safety" || DANGER.test(i.subcategory || "")) return 0;
+  if (
+    i.status === "Disputed" ||
+    (i.supporters || 0) >= 5 ||
+    ["Water Supply", "Drainage and Waterlogging", "Streetlights"].includes(i.category)
+  ) return 1;
+  return 2;
+}
+
+// Urgency first, then most supported, then oldest
+function byPriority(a: Issue, b: Issue) {
+  return (
+    priority(a) - priority(b) ||
+    (b.supporters || 0) - (a.supporters || 0) ||
+    a.created_at.localeCompare(b.created_at)
+  );
+}
 
 export default function StaffPage() {
   const [issues, setIssues] = useState<Issue[]>([]);
@@ -15,10 +38,10 @@ export default function StaffPage() {
   async function load() {
     const { data, error } = await supabase
       .from("issues")
-      .select("id, title, location, status")
+      .select("id, title, location, status, description, photo_url, category, subcategory, supporters, created_at")
       .not("status", "in", '("Resolved","Awaiting Confirmation")');
     if (error) setMessage(error.message);
-    else setIssues(data as Issue[]);
+    else setIssues((data as Issue[]).sort(byPriority));
   }
 
   function stopCamera() {
@@ -95,6 +118,17 @@ export default function StaffPage() {
 
   return (
     <main className="mx-auto max-w-xl p-6">
+      <div className="flex justify-end">
+        <button
+          onClick={async () => {
+            await supabase.auth.signOut();
+            window.location.href = "/login";
+          }}
+          className="rounded-lg border px-4 py-2 font-semibold"
+        >
+          Logout
+        </button>
+      </div>
       <h1 className="text-2xl font-bold">Field Staff: Open Issues</h1>
       {message && <p className="mt-3 rounded-lg bg-blue-50 p-3 text-blue-800">{message}</p>}
       <video ref={video} autoPlay playsInline muted className={selected === null ? "hidden" : "mt-4 w-full rounded-lg"} />
@@ -105,8 +139,18 @@ export default function StaffPage() {
       )}
       {issues.map((i) => (
         <div key={i.id} className="mt-4 rounded-xl border p-4">
+          <p className="text-sm font-semibold">
+            {LABELS[priority(i)]} · {i.supporters || 0} supporters
+          </p>
           <p className="font-semibold">{i.title}</p>
           <p className="text-sm text-slate-500">{i.location} · {i.status}</p>
+          <p className="mt-2 text-sm">{i.description}</p>
+          {i.photo_url && (
+            <img src={i.photo_url} alt={i.title} className="mt-2 h-48 w-full rounded-lg object-cover" />
+          )}
+          <a href={`/issue/${i.id}`} className="mt-2 mr-4 inline-block text-blue-700 underline">
+            View full report
+          </a>
           <button onClick={() => openCamera(i.id)} disabled={busy} className="mt-2 font-semibold text-blue-700">
             Add proof
           </button>
