@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
-type Issue = { id: number; title: string; location: string; status: string; description: string; photo_url: string | null; category: string; subcategory: string | null; supporters: number | null; created_at: string };
+type Issue = { id: number; title: string; location: string; status: string; description: string; photo_url: string | null; category: string; subcategory: string | null; supporters: number | null; created_at: string; dispute_reason: string | null };
 
 const DANGER = /live electrical|manholes|deep pits|fallen trees|sewage|burst/i;
 const LABELS = ["🔴 Emergency", "🟠 High", "🟢 Normal"];
@@ -38,7 +38,7 @@ export default function StaffPage() {
   async function load() {
     const { data, error } = await supabase
       .from("issues")
-      .select("id, title, location, status, description, photo_url, category, subcategory, supporters, created_at")
+      .select("id, title, location, status, description, photo_url, category, subcategory, supporters, created_at, dispute_reason")
       .not("status", "in", '("Resolved","Awaiting Confirmation")');
     if (error) setMessage(error.message);
     else setIssues((data as Issue[]).sort(byPriority));
@@ -145,6 +145,9 @@ export default function StaffPage() {
           <p className="font-semibold">{i.title}</p>
           <p className="text-sm text-slate-500">{i.location} · {i.status}</p>
           <p className="mt-2 text-sm">{i.description}</p>
+          {i.status === "Disputed" && i.dispute_reason && (
+            <p className="mt-1 text-sm font-semibold text-red-700">Citizen disputed: {i.dispute_reason}</p>
+          )}
           {i.photo_url && (
             <img src={i.photo_url} alt={i.title} className="mt-2 h-48 w-full rounded-lg object-cover" />
           )}
