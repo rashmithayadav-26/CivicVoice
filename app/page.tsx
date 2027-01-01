@@ -1,350 +1,192 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 
-const issues = [
-  {
-    category: "Roads",
-    title: "Large pothole near main road",
-    location: "Hyderabad, Telangana",
-    status: "Under Review",
-    icon: "🛣️",
-  },
-  {
-    category: "Water Supply",
-    title: "Irregular water supply",
-    location: "Community area",
-    status: "Reported",
-    icon: "💧",
-  },
-  {
-    category: "Sanitation",
-    title: "Garbage not collected",
-    location: "Residential area",
-    status: "In Progress",
-    icon: "🗑️",
-  },
-];
+type Issue = {
+  id: number;
+  title: string;
+  category: string;
+  location: string;
+  status: string;
+  created_at: string;
+};
+
+const STEP: Record<string, number> = {
+  Reported: 1,
+  "Under Review": 2,
+  "In Progress": 2,
+  Disputed: 2,
+  "Awaiting Confirmation": 3,
+  Resolved: 4,
+};
 
 export default function Home() {
   const router = useRouter();
-
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  const [unreadCount, setUnreadCount] = useState(0);
-
-  const [totalIssues, setTotalIssues] = useState(0);
-  const [resolvedIssues, setResolvedIssues] = useState(0);
-  const [activeIssues, setActiveIssues] = useState(0);
-  const [statsLoading, setStatsLoading] = useState(true);
-
-  async function loadUnreadCount(userId: string) {
-    const { count, error } = await supabase
-      .from("notifications")
-      .select("*", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("is_read", false);
-
-    if (error) {
-      console.error("Unable to load unread notifications:", error.message);
-      return;
-    }
-
-    setUnreadCount(count ?? 0);
-  }
+  const [unread, setUnread] = useState(0);
+  const [stats, setStats] = useState<{ total: number; resolved: number } | null>(null);
+  const [issues, setIssues] = useState<Issue[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
-    async function checkUser() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      setUser(session?.user ?? null);
-
-      if (session?.user) {
-        await loadUnreadCount(session.user.id);
-      } else {
-        setUnreadCount(0);
-      }
-
-      setAuthLoading(false);
+    async function loadUnread(userId: string) {
+      const { count, error } = await supabase
+        .from("notifications")
+        .select("*", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("is_read", false);
+      if (!error) setUnread(count ?? 0);
     }
-
-    checkUser();
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
-
-      if (session?.user) {
-        void loadUnreadCount(session.user.id);
-      } else {
-        setUnreadCount(0);
-      }
-
       setAuthLoading(false);
+      if (session?.user) {
+        // run outside the auth callback so Supabase does not lock up
+        setTimeout(() => void loadUnread(session.user.id), 0);
+      } else {
+        setUnread(0);
+      }
     });
 
-    return () => {
-      subscription.unsubscribe();
-    };
+    return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
-    async function loadStatistics() {
-      const { count: total, error: totalError } = await supabase
-        .from("issues")
-        .select("*", { count: "exact", head: true });
-
-      const { count: resolved, error: resolvedError } = await supabase
-        .from("issues")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "Resolved");
-
-      if (totalError || resolvedError) {
-        console.error(
-          "Unable to load homepage statistics:",
-          totalError || resolvedError
-        );
-        setStatsLoading(false);
-        return;
+    async function load() {
+      const [all, done, recent] = await Promise.all([
+        supabase.from("issues").select("*", { count: "exact", head: true }),
+        supabase.from("issues").select("*", { count: "exact", head: true }).eq("status", "Resolved"),
+        supabase
+          .from("issues")
+          .select("id, title, category, location, status, created_at")
+          .order("created_at", { ascending: false })
+          .limit(6),
+      ]);
+      if (!all.error && !done.error) {
+        setStats({ total: all.count ?? 0, resolved: done.count ?? 0 });
       }
-
-      const totalCount = total ?? 0;
-      const resolvedCount = resolved ?? 0;
-
-      setTotalIssues(totalCount);
-      setResolvedIssues(resolvedCount);
-      setActiveIssues(totalCount - resolvedCount);
-      setStatsLoading(false);
+      if (recent.error) setLoadFailed(true);
+      else setIssues(recent.data as Issue[]);
     }
-
-    loadStatistics();
+    load();
   }, []);
 
-  const fullName = user?.user_metadata?.full_name?.trim() || "User";
-
-  const initials = fullName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part: string) => part.charAt(0).toUpperCase())
-    .join("");
-
   async function handleLogout() {
-    setLoggingOut(true);
-
     const { error } = await supabase.auth.signOut();
-
     if (error) {
       alert("Unable to log out: " + error.message);
-      setLoggingOut(false);
       return;
     }
-
-    setUser(null);
-    setUnreadCount(0);
-    setLoggingOut(false);
-    router.push("/");
     router.refresh();
   }
 
-  const statistics = [
-    [totalIssues, "Issues Reported"],
-    [activeIssues, "Active Issues"],
-    [resolvedIssues, "Issues Resolved"],
-  ];
+  const name: string = user?.user_metadata?.full_name?.trim() || "";
+  const link = "py-2 hover:underline";
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
-      <nav className="flex flex-wrap items-center justify-between gap-4 bg-white px-8 py-5 shadow-sm">
-        <h1 className="text-2xl font-bold text-blue-700">
-          CivicVoice<span className="text-slate-900">.</span>
-        </h1>
-
-        <div className="hidden gap-8 md:flex">
-          <a href="/" className="text-slate-600 hover:text-blue-700">
-            Home
-          </a>
-          <a href="/issues" className="text-slate-600 hover:text-blue-700">
-            Explore Issues
-          </a>
-          <a href="#about" className="text-slate-600 hover:text-blue-700">
-            About
-          </a>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {!authLoading && (
-            <>
-              {user ? (
-                <>
-                  <a
-                    href="/notifications"
-                    aria-label={`Notifications, ${unreadCount} unread`}
-                    className="relative flex h-11 w-11 items-center justify-center rounded-full border border-blue-200 text-xl text-slate-700 hover:bg-blue-50"
-                  >
-                    🔔
-
-                    {unreadCount > 0 && (
-                      <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">
-                        {unreadCount > 99 ? "99+" : unreadCount}
-                      </span>
-                    )}
-                  </a>
-
-                  <a
-                    href="/profile"
-                    className="flex items-center gap-2 rounded-lg border border-blue-200 px-3 py-2 hover:bg-blue-50"
-                  >
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-700 text-sm font-bold text-white">
-                      {initials || "U"}
+    <main className="min-h-screen">
+      <header className="bg-blue-800 text-white">
+        <nav className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3">
+          <Link href="/" className="text-xl font-bold">CivicVoice</Link>
+          <div className="flex flex-wrap items-center gap-x-5 text-sm font-medium">
+            <Link href="/issues" className={link}>Explore issues</Link>
+            {!authLoading && user && (
+              <>
+                <Link href="/my-complaints" className={link}>My complaints</Link>
+                <Link href="/notifications" className={link}>
+                  Notifications
+                  {unread > 0 && (
+                    <span className="ml-1 rounded-full bg-red-600 px-2 py-0.5 text-xs">
+                      {unread > 99 ? "99+" : unread}
                     </span>
-
-                    <span className="text-left">
-                      <span className="block text-xs text-slate-500">
-                        Welcome
-                      </span>
-                      <span className="block max-w-32 truncate font-semibold text-slate-800">
-                        {fullName}
-                      </span>
-                    </span>
-                  </a>
-
-                  <a
-                    href="/my-complaints"
-                    className="rounded-lg border border-blue-700 px-4 py-2.5 font-semibold text-blue-700 hover:bg-blue-50"
-                  >
-                    My Complaints
-                  </a>
-
-                  <button
-                    onClick={handleLogout}
-                    disabled={loggingOut}
-                    className="rounded-lg bg-blue-700 px-5 py-2.5 font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
-                  >
-                    {loggingOut ? "Logging out..." : "Logout"}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <a
-                    href="/login"
-                    className="rounded-lg border border-blue-700 px-5 py-2.5 font-semibold text-blue-700 hover:bg-blue-50"
-                  >
-                    Sign In
-                  </a>
-
-                  <a
-                    href="/signup"
-                    className="rounded-lg bg-blue-700 px-5 py-2.5 font-semibold text-white hover:bg-blue-800"
-                  >
-                    Sign Up
-                  </a>
-                </>
-              )}
-            </>
-          )}
-        </div>
-      </nav>
-
-      <section className="mx-auto max-w-7xl px-8 py-24 text-center">
-        <p className="mb-5 font-semibold text-blue-700">
-          YOUR CITY. YOUR VOICE. YOUR IMPACT.
-        </p>
-
-        <h2 className="mx-auto max-w-4xl text-4xl font-extrabold leading-tight md:text-6xl">
-          Together, let's make our
-          <span className="text-blue-700"> communities better.</span>
-        </h2>
-
-        <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-600">
-          Report local problems, support your community, and track civic
-          complaints — all in one place.
-        </p>
-
-        <div className="mt-9 flex flex-col justify-center gap-4 sm:flex-row">
-          <a
-            href="/report"
-            className="rounded-lg bg-blue-700 px-8 py-4 font-semibold text-white hover:bg-blue-800"
-          >
-            + Report an Issue
-          </a>
-
-          <a
-            href="/issues"
-            className="rounded-lg border border-slate-300 bg-white px-8 py-4 font-semibold text-slate-700 hover:bg-slate-100"
-          >
-            Explore Issues
-          </a>
-        </div>
-      </section>
-
-      <section className="mx-auto grid max-w-5xl grid-cols-1 gap-5 px-8 pb-20 sm:grid-cols-3">
-        {statistics.map(([number, label]) => (
-          <div
-            key={label}
-            className="rounded-xl bg-white p-7 text-center shadow-sm"
-          >
-            <h3 className="text-3xl font-bold text-blue-700">
-              {statsLoading ? "..." : number.toLocaleString("en-IN")}
-            </h3>
-            <p className="mt-2 text-slate-500">{label}</p>
+                  )}
+                </Link>
+                <Link href="/profile" className={link}>Profile</Link>
+                <button onClick={handleLogout} className={link}>Log out</button>
+              </>
+            )}
+            {!authLoading && !user && (
+              <>
+                <Link href="/login" className={link}>Log in</Link>
+                <Link href="/signup" className={link}>Sign up</Link>
+              </>
+            )}
           </div>
-        ))}
-      </section>
+        </nav>
 
-      <section id="issues" className="bg-white px-8 py-20">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-10">
-            <p className="font-semibold text-blue-700">COMMUNITY VOICES</p>
-            <h2 className="mt-2 text-3xl font-bold">Recent Issues</h2>
-            <p className="mt-2 text-slate-500">
-              See what people in the community are reporting.
-            </p>
-          </div>
+        <div className="mx-auto max-w-5xl px-5 pb-16 pt-8">
+          {name && <p className="mb-1 text-blue-100">Hello, {name}</p>}
+          <h1 className="max-w-lg text-3xl font-bold">Seen a problem in your area?</h1>
+          <p className="mt-2 max-w-md text-blue-100">
+            Take a photo, add the location and follow it until it is fixed.
+          </p>
+          <Link href="/report" className="mt-6 block rounded-xl bg-white px-6 py-4 text-center text-lg font-bold text-blue-800 sm:inline-block">
+            Report a problem
+          </Link>
+        </div>
+      </header>
 
-          <div className="grid gap-6 md:grid-cols-3">
-            {issues.map((issue) => (
-              <article
-                key={issue.title}
-                className="rounded-xl border border-slate-200 p-6 transition hover:shadow-lg"
-              >
-                <div className="text-3xl">{issue.icon}</div>
-
-                <p className="mt-5 text-sm font-semibold text-blue-700">
-                  {issue.category}
-                </p>
-
-                <h3 className="mt-2 text-xl font-bold">{issue.title}</h3>
-
-                <p className="mt-3 text-sm text-slate-500">
-                  📍 {issue.location}
-                </p>
-
-                <span className="mt-5 inline-block rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-700">
-                  {issue.status}
-                </span>
-              </article>
+      <div className="mx-auto max-w-5xl px-5">
+        {stats && (
+          <dl className="-mt-8 grid grid-cols-3 rounded-xl border border-slate-200 bg-white py-4 text-center">
+            {[
+              ["Reported", stats.total],
+              ["Open", stats.total - stats.resolved],
+              ["Resolved", stats.resolved],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dd className="text-2xl font-bold">{value.toLocaleString("en-IN")}</dd>
+                <dt className="text-sm text-slate-500">{label}</dt>
+              </div>
             ))}
-          </div>
-        </div>
-      </section>
+          </dl>
+        )}
 
-      <footer
-        id="about"
-        className="bg-slate-900 px-8 py-8 text-center text-white"
-      >
-        <h2 className="text-xl font-bold">CivicVoice</h2>
-        <p className="mt-2 text-sm text-slate-400">
-          Your voice can make a difference.
-        </p>
+        <section className="py-10">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className="text-xl font-bold">Recent complaints</h2>
+            <Link href="/issues" className="text-sm font-semibold text-blue-700">See all</Link>
+          </div>
+
+          {loadFailed && <p className="mt-4 text-slate-600">Complaints could not load. Refresh the page to try again.</p>}
+          {!loadFailed && !issues && <p className="mt-4 text-slate-500">Loading complaints...</p>}
+          {issues?.length === 0 && <p className="mt-4 text-slate-600">No complaints yet. Yours can be the first.</p>}
+
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {issues?.map((issue) => {
+              const step = STEP[issue.status] ?? 1;
+              const colour =
+                issue.status === "Resolved" ? "bg-green-600" : issue.status === "Disputed" ? "bg-red-600" : "bg-amber-500";
+              return (
+                <Link key={issue.id} href={`/issue/${issue.id}`} className="block rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-500">
+                  <p className="text-sm text-slate-500">
+                    {issue.category}, {new Date(issue.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                  </p>
+                  <h3 className="mt-1 font-semibold">{issue.title}</h3>
+                  <p className="truncate text-sm text-slate-600">{issue.location}</p>
+                  <div className="mt-3 flex gap-1" aria-hidden="true">
+                    {[1, 2, 3, 4].map((n) => (
+                      <span key={n} className={`h-1.5 flex-1 rounded-full ${n <= step ? colour : "bg-slate-200"}`} />
+                    ))}
+                  </div>
+                  <p className="mt-1 text-sm font-medium">{issue.status}</p>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      <footer className="border-t border-slate-200 px-5 pb-24 pt-6 text-center text-sm text-slate-500">
+        CivicVoice, for reporting and tracking local civic problems.
       </footer>
     </main>
   );
