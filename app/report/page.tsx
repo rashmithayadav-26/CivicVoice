@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
-import { CIVIC_CATEGORIES } from "../../lib/categories";
 import { useLanguage } from "../../lib/language";
+import { CIVIC_CATEGORIES } from "../../lib/categories";
 
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
@@ -35,7 +35,7 @@ async function shrink(file: File): Promise<File> {
 
 export default function ReportPage() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   const [authChecking, setAuthChecking] = useState(true);
 
@@ -407,135 +407,38 @@ export default function ReportPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-5 py-12">
       <div className="mx-auto max-w-2xl">
-        <a href="/" className="font-semibold text-blue-700">{t("Back to Home")}</a>
+        <a href="/" className="font-semibold text-blue-700">
+          ← {t("Back to Home")}
+        </a>
 
         <div className="mt-8 rounded-2xl bg-white p-8 shadow-sm">
           <p className="font-semibold text-blue-700">
             MAKE YOUR VOICE HEARD
           </p>
 
-          <h1 className="mt-2 text-3xl font-bold text-slate-900">{t("Report a Civic Issue")}</h1>
+          <h1 className="mt-2 text-3xl font-bold text-slate-900">
+            {t("Report a Civic Issue")}
+          </h1>
 
-          <p className="mt-3 text-slate-700">{t("Tell us about a problem in your community.")}</p>
+          <p className="mt-3 text-slate-700">
+            {t("Tell us about a problem in your community.")}
+          </p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-6">
             <div>
-              <label className="mb-2 block font-semibold text-black">{t("Issue Title")}</label>
-              <input
-                required
-                maxLength={100}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Example: Large pothole near main road"
-                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black placeholder:text-slate-500 outline-none focus:border-blue-600"
-              />
-              <p className="mt-1 text-xs text-slate-500">
-                {title.length}/100 characters
+              <label className="mb-2 block font-semibold text-black">
+                {t("Upload an Issue Photo")}
+              </label>
+              <p className="mb-3 rounded-lg bg-blue-50 p-3 text-sm font-medium text-blue-800">
+                {{
+                  en: "✨ Start with a photo. AI fills in the details for you to check.",
+                  te: "✨ ముందుగా ఫోటో పెట్టండి. AI వివరాలను నింపుతుంది, మీరు సరిచూసుకోండి.",
+                  hi: "✨ पहले फोटो डालें। AI जानकारी भर देगा, आप जाँच लें।",
+                }[lang]}
               </p>
-            </div>
-
-            <div>
-              <label className="mb-2 block font-semibold text-black">{t("Issue Category")}</label>
-              <select
-                required
-                value={category}
-                onChange={(e) => {
-                  setCategory(e.target.value);
-                  setSubcategory("");
-                }}
-                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black outline-none focus:border-blue-600"
-              >
-                <option value="">{t("Select a category")}</option>
-                {Object.keys(CIVIC_CATEGORIES).map((c) => (
-                  <option key={c} value={c}>{t(c)}</option>
-                ))}
-              </select>
-
-              <select
-                required
-                aria-label="Sub-category"
-                value={subcategory}
-                disabled={!category}
-                onChange={(e) => setSubcategory(e.target.value)}
-                className="mt-3 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black outline-none focus:border-blue-600"
-              >
-                <option value="">{t("Select a sub-category")}</option>
-                {(CIVIC_CATEGORIES[category] || []).map((c) => (
-                  <option key={c} value={c}>{t(c)}</option>
-                ))}
-              </select>
-
-              {aiStatus && (
-                <div className="mt-2 flex items-center justify-between text-sm text-blue-700">
-                  <span>{aiStatus}</span>
-                  <button type="button" onClick={clearSuggestion} className="font-semibold underline">
-                    Clear / Reset
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label className="mb-2 block font-semibold text-black">{t("Issue Location")}</label>
-              <input
-                required
-                maxLength={150}
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="Enter area, street or landmark"
-                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black placeholder:text-slate-500 outline-none focus:border-blue-600"
-              />
-              <p className="mt-1 text-xs text-slate-500">
-                {location.length}/150 characters
-              </p>
-
-              <button
-                type="button"
-                onClick={getCurrentLocation}
-                disabled={gettingLocation}
-                className="mt-3 rounded-lg border border-blue-700 px-4 py-2 font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
-              >
-                {gettingLocation
-                  ? "Getting Location..."
-                  : t("Get Current Location")}
-              </button>
-
-              <p className="mt-1 text-xs text-slate-500">
-                Address data © OpenStreetMap contributors
-              </p>
-
-              {locationMessage && (
-                <p className="mt-2 text-sm font-medium text-black">
-                  {locationMessage}
-                </p>
-              )}
-
-              {latitude !== null && longitude !== null && (
-                <p className="mt-2 text-xs text-black">
-                  Coordinates: {latitude.toFixed(5)}, {longitude.toFixed(5)}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="mb-2 block font-semibold text-black">{t("Describe the Problem")}</label>
-              <textarea
-                required
-                rows={5}
-                maxLength={2000}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Explain what happened and how it affects your community..."
-                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black placeholder:text-slate-500 outline-none focus:border-blue-600"
-              />
-              <p className="mt-1 text-xs text-slate-500">
-                {description.length}/2000 characters
-              </p>
-            </div>
-
-            <div>
-              <label className="mb-2 block font-semibold text-black">{t("Upload an Issue Photo")}</label>
-              <label className="mb-3 block cursor-pointer rounded-lg bg-blue-700 px-4 py-3 text-center font-semibold text-white">{t("Take Photo")}<input
+              <label className="mb-3 block cursor-pointer rounded-lg bg-blue-700 px-4 py-3 text-center font-semibold text-white">
+                📷 {t("Take Photo")}
+                <input
                   type="file"
                   accept="image/*"
                   capture="environment"
@@ -586,6 +489,131 @@ export default function ReportPage() {
                   </button>
                 </div>
               )}
+              {aiStatus && (
+                <p className="mt-2 text-sm font-semibold text-blue-700">{aiStatus}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block font-semibold text-black">
+                {t("Issue Title")}
+              </label>
+              <input
+                required
+                maxLength={100}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Example: Large pothole near main road"
+                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black placeholder:text-slate-500 outline-none focus:border-blue-600"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                {title.length}/100 characters
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-2 block font-semibold text-black">
+                {t("Issue Category")}
+              </label>
+              <select
+                required
+                value={category}
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setSubcategory("");
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black outline-none focus:border-blue-600"
+              >
+                <option value="">{t("Select a category")}</option>
+                {Object.keys(CIVIC_CATEGORIES).map((c) => (
+                  <option key={c} value={c}>{t(c)}</option>
+                ))}
+              </select>
+
+              <select
+                required
+                aria-label="Sub-category"
+                value={subcategory}
+                disabled={!category}
+                onChange={(e) => setSubcategory(e.target.value)}
+                className="mt-3 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black outline-none focus:border-blue-600"
+              >
+                <option value="">{t("Select a sub-category")}</option>
+                {(CIVIC_CATEGORIES[category] || []).map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+
+              {aiStatus && (
+                <div className="mt-2 flex items-center justify-between text-sm text-blue-700">
+                  <span>{aiStatus}</span>
+                  <button type="button" onClick={clearSuggestion} className="font-semibold underline">
+                    Clear / Reset
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block font-semibold text-black">
+                {t("Issue Location")}
+              </label>
+              <input
+                required
+                maxLength={150}
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Enter area, street or landmark"
+                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black placeholder:text-slate-500 outline-none focus:border-blue-600"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                {location.length}/150 characters
+              </p>
+
+              <button
+                type="button"
+                onClick={getCurrentLocation}
+                disabled={gettingLocation}
+                className="mt-3 rounded-lg border border-blue-700 px-4 py-2 font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+              >
+                {gettingLocation
+                  ? "Getting Location..."
+                  : `📍 ${t("Get Current Location")}`}
+              </button>
+
+              <p className="mt-1 text-xs text-slate-500">
+                Address data © OpenStreetMap contributors
+              </p>
+
+              {locationMessage && (
+                <p className="mt-2 text-sm font-medium text-black">
+                  {locationMessage}
+                </p>
+              )}
+
+              {latitude !== null && longitude !== null && (
+                <p className="mt-2 text-xs text-black">
+                  Coordinates: {latitude.toFixed(5)}, {longitude.toFixed(5)}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-2 block font-semibold text-black">
+                {t("Describe the Problem")}
+              </label>
+              <textarea
+                required
+                rows={5}
+                maxLength={2000}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Explain what happened and how it affects your community..."
+                className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black placeholder:text-slate-500 outline-none focus:border-blue-600"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                {description.length}/2000 characters
+              </p>
             </div>
 
             <button
@@ -593,7 +621,7 @@ export default function ReportPage() {
               disabled={submitting}
               className="w-full rounded-lg bg-blue-700 px-6 py-4 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? t("Submitting...") : t("Submit Issue")}
+              {submitting ? "Submitting..." : t("Submit Issue")}
             </button>
 
             {message && (
