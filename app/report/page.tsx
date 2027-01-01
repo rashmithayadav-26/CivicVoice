@@ -108,6 +108,7 @@ export default function ReportPage() {
 
     reader.readAsDataURL(file);
     analyze(file);
+    getCurrentLocation();
   }
 
   async function analyze(file: File) {
@@ -128,6 +129,7 @@ export default function ReportPage() {
         setAiStatus(data.error);
         return;
       }
+      setTitle(data.title);
       setCategory(data.category);
       setSubcategory(data.subcategory);
       setDescription(data.description);
@@ -141,6 +143,7 @@ export default function ReportPage() {
 
   function clearSuggestion() {
     latestPhoto.current = null;
+    setTitle("");
     setCategory("");
     setSubcategory("");
     setDescription("");
@@ -159,6 +162,19 @@ export default function ReportPage() {
     }
   }
 
+  // Turns GPS coordinates into an address using OpenStreetMap
+  async function fillAddress(lat: number, lng: number) {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`
+      );
+      const data = await res.json();
+      if (data.display_name) setLocation(data.display_name.slice(0, 150));
+    } catch {
+      setLocationMessage("Location captured. Please type the address.");
+    }
+  }
+
   function getCurrentLocation() {
     if (!navigator.geolocation) {
       setLocationMessage("Your browser does not support location access.");
@@ -170,6 +186,7 @@ export default function ReportPage() {
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        fillAddress(position.coords.latitude, position.coords.longitude);
         setLatitude(position.coords.latitude);
         setLongitude(position.coords.longitude);
         setLocationMessage("Location captured successfully!");
@@ -471,6 +488,10 @@ export default function ReportPage() {
                   ? "Getting Location..."
                   : "📍 Get Current Location"}
               </button>
+
+              <p className="mt-1 text-xs text-slate-500">
+                Address data © OpenStreetMap contributors
+              </p>
 
               {locationMessage && (
                 <p className="mt-2 text-sm font-medium text-black">
