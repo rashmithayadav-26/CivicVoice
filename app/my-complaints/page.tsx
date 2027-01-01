@@ -15,6 +15,8 @@ type Issue = {
   created_at: string;
   supporters: number;
   proof_path: string | null;
+  proof_distance_m: number | null;
+  dispute_reason: string | null;
 };
 
 export default function MyComplaintsPage() {
@@ -24,6 +26,7 @@ export default function MyComplaintsPage() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [authChecking, setAuthChecking] = useState(true);
+  const [reasons, setReasons] = useState<Record<number, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -80,10 +83,16 @@ export default function MyComplaintsPage() {
   }, [router]);
 
   async function respond(id: number, approve: boolean) {
-    const { error } = await supabase.rpc("respond_resolution", {
-      p_id: id,
-      p_approve: approve,
-    });
+    const reason = (reasons[id] || "").trim();
+
+    if (!approve && !reason) {
+      alert("Please type why you are disputing.");
+      return;
+    }
+
+    const { error } = approve
+      ? await supabase.rpc("respond_resolution", { p_id: id, p_approve: true })
+      : await supabase.rpc("dispute_resolution", { p_id: id, p_reason: reason });
 
     if (error) {
       alert(error.message);
@@ -92,7 +101,35 @@ export default function MyComplaintsPage() {
 
     setIssues((list) =>
       list.map((i) =>
-        i.id === id ? { ...i, status: approve ? "Resolved" : "Disputed" } : i
+        i.id === id
+          ? { ...i, status: approve ? "Resolved" : "Disputed", dispute_reason: reason }
+          : i
+      )
+    );
+  }
+
+  async function reopen(id: number) {
+    const reason = (reasons[id] || "").trim();
+
+    if (!reason) {
+      alert("Please type what is still wrong.");
+      return;
+    }
+
+    const { error } = await supabase.rpc("reopen_complaint", {
+      p_id: id,
+      p_reason: reason,
+    });
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    setReasons((r) => ({ ...r, [id]: "" }));
+    setIssues((list) =>
+      list.map((i) =>
+        i.id === id ? { ...i, status: "Disputed", dispute_reason: reason } : i
       )
     );
   }
@@ -208,29 +245,67 @@ export default function MyComplaintsPage() {
                     {issue.description}
                   </p>
 
-                  {issue.photo_url && (
-                    <img
-                      src={issue.photo_url}
-                      alt={issue.title}
-                      className="mt-4 h-48 w-full rounded-lg object-cover"
-                    />
+                  {issue.proof_path ? (
+                    <div className="mt-4 grid grid-cols-2 gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-700">Before</p>
+                        {issue.photo_url ? (
+                          <img src={issue.photo_url} alt="Before" className="mt-1 h-36 w-full rounded-lg object-cover" />
+                        ) : (
+                          <p className="mt-1 text-sm text-slate-500">No photo</p>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-slate-700">After</p>
+                        <img
+                          src={supabase.storage.from("issue-photos").getPublicUrl(issue.proof_path).data.publicUrl}
+                          alt="After"
+                          className="mt-1 h-36 w-full rounded-lg object-cover"
+                        />
+                      </div>
+                      {issue.proof_distance_m !== null && (
+                        <p className="col-span-2 rounded-lg bg-green-50 p-2 text-sm font-semibold text-green-700">
+                          ✓ Verified {Math.round(issue.proof_distance_m)} m from pin
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    issue.photo_url && (
+                      <img src={issue.photo_url} alt={issue.title} className="mt-4 h-48 w-full rounded-lg object-cover" />
+                    )
                   )}
 
-                  {issue.proof_path && (
-                    <>
-                      <p className="mt-4 text-sm font-semibold text-slate-700">
-                        After (field staff photo)
-                      </p>
-                      <img
-                        src={supabase.storage.from("issue-photos").getPublicUrl(issue.proof_path).data.publicUrl}
-                        alt="Resolution proof"
-                        className="mt-2 h-48 w-full rounded-lg object-cover"
+                  {issue.status === "Disputed" && issue.dispute_reason && (
+                    <p className="mt-3 text-sm text-red-700">Your reason: {issue.dispute_reason}</p>
+                  )}
+
+                  {issue.status === "Resolved" && (
+                    <div className="mt-4">
+                      <input
+                        value={reasons[issue.id] || ""}
+                        onChange={(e) => setReasons({ ...reasons, [issue.id]: e.target.value })}
+                        maxLength={500}
+                        placeholder="Still not fixed? Say what is wrong"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-black"
                       />
-                    </>
+                      <button
+                        onClick={() => reopen(issue.id)}
+                        className="mt-2 rounded-lg bg-orange-100 px-4 py-2 font-semibold text-orange-800"
+                      >
+                        Reopen complaint
+                      </button>
+                    </div>
                   )}
 
                   {issue.status === "Awaiting Confirmation" && (
-                    <div className="mt-4 flex gap-3">
+                    <div className="mt-4 flex flex-wrap gap-3">
+                      <input
+                        value={reasons[issue.id] || ""}
+                        onChange={(e) => setReasons({ ...reasons, [issue.id]: e.target.value })}
+                        maxLength={500}
+                        placeholder="Reason (only if disputing)"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-black"
+                      />
                       <button
                         onClick={() => respond(issue.id, true)}
                         className="rounded-lg bg-green-700 px-4 py-2 font-semibold text-white"
