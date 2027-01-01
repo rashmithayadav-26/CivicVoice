@@ -528,10 +528,25 @@ export default function ReportPage() {
               <label className="mb-2 block font-semibold text-black">
                 Upload an Issue Photo
               </label>
+              <label className="mb-3 block cursor-pointer rounded-lg bg-blue-700 px-4 py-3 text-center font-semibold text-white">
+                📷 Take Photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onClick={(e) => (e.currentTarget.value = "")}
+                  onChange={handlePhotoChange}
+                  className="hidden"
+                />
+              </label>
+
+              <p className="mb-2 font-semibold text-black">
+                🖼️ Or choose from gallery / files
+              </p>
+
               <input
                 ref={fileInputRef}
                 type="file"
-                capture="environment"
                 accept="image/jpeg,image/png,image/webp"
                 onChange={handlePhotoChange}
                 className="w-full rounded-lg border border-slate-300 bg-white p-3 text-black"
