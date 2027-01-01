@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { CIVIC_CATEGORIES } from "../../lib/categories";
+import { useLanguage } from "../../lib/language";
 
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
@@ -34,6 +35,7 @@ async function shrink(file: File): Promise<File> {
 
 export default function ReportPage() {
   const router = useRouter();
+  const { t } = useLanguage();
 
   const [authChecking, setAuthChecking] = useState(true);
 
@@ -405,28 +407,20 @@ export default function ReportPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-5 py-12">
       <div className="mx-auto max-w-2xl">
-        <a href="/" className="font-semibold text-blue-700">
-          ← Back to Home
-        </a>
+        <a href="/" className="font-semibold text-blue-700">{t("Back to Home")}</a>
 
         <div className="mt-8 rounded-2xl bg-white p-8 shadow-sm">
           <p className="font-semibold text-blue-700">
             MAKE YOUR VOICE HEARD
           </p>
 
-          <h1 className="mt-2 text-3xl font-bold text-slate-900">
-            Report a Civic Issue
-          </h1>
+          <h1 className="mt-2 text-3xl font-bold text-slate-900">{t("Report a Civic Issue")}</h1>
 
-          <p className="mt-3 text-slate-700">
-            Tell us about a problem in your community.
-          </p>
+          <p className="mt-3 text-slate-700">{t("Tell us about a problem in your community.")}</p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-6">
             <div>
-              <label className="mb-2 block font-semibold text-black">
-                Issue Title
-              </label>
+              <label className="mb-2 block font-semibold text-black">{t("Issue Title")}</label>
               <input
                 required
                 maxLength={100}
@@ -441,9 +435,7 @@ export default function ReportPage() {
             </div>
 
             <div>
-              <label className="mb-2 block font-semibold text-black">
-                Issue Category
-              </label>
+              <label className="mb-2 block font-semibold text-black">{t("Issue Category")}</label>
               <select
                 required
                 value={category}
@@ -453,9 +445,9 @@ export default function ReportPage() {
                 }}
                 className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black outline-none focus:border-blue-600"
               >
-                <option value="">Select a category</option>
+                <option value="">{t("Select a category")}</option>
                 {Object.keys(CIVIC_CATEGORIES).map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{t(c)}</option>
                 ))}
               </select>
 
@@ -467,9 +459,9 @@ export default function ReportPage() {
                 onChange={(e) => setSubcategory(e.target.value)}
                 className="mt-3 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black outline-none focus:border-blue-600"
               >
-                <option value="">Select a sub-category</option>
+                <option value="">{t("Select a sub-category")}</option>
                 {(CIVIC_CATEGORIES[category] || []).map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{t(c)}</option>
                 ))}
               </select>
 
@@ -484,9 +476,7 @@ export default function ReportPage() {
             </div>
 
             <div>
-              <label className="mb-2 block font-semibold text-black">
-                Issue Location
-              </label>
+              <label className="mb-2 block font-semibold text-black">{t("Issue Location")}</label>
               <input
                 required
                 maxLength={150}
@@ -507,7 +497,7 @@ export default function ReportPage() {
               >
                 {gettingLocation
                   ? "Getting Location..."
-                  : "📍 Get Current Location"}
+                  : t("Get Current Location")}
               </button>
 
               <p className="mt-1 text-xs text-slate-500">
@@ -528,9 +518,7 @@ export default function ReportPage() {
             </div>
 
             <div>
-              <label className="mb-2 block font-semibold text-black">
-                Describe the Problem
-              </label>
+              <label className="mb-2 block font-semibold text-black">{t("Describe the Problem")}</label>
               <textarea
                 required
                 rows={5}
@@ -546,12 +534,8 @@ export default function ReportPage() {
             </div>
 
             <div>
-              <label className="mb-2 block font-semibold text-black">
-                Upload an Issue Photo
-              </label>
-              <label className="mb-3 block cursor-pointer rounded-lg bg-blue-700 px-4 py-3 text-center font-semibold text-white">
-                📷 Take Photo
-                <input
+              <label className="mb-2 block font-semibold text-black">{t("Upload an Issue Photo")}</label>
+              <label className="mb-3 block cursor-pointer rounded-lg bg-blue-700 px-4 py-3 text-center font-semibold text-white">{t("Take Photo")}<input
                   type="file"
                   accept="image/*"
                   capture="environment"
@@ -609,7 +593,7 @@ export default function ReportPage() {
               disabled={submitting}
               className="w-full rounded-lg bg-blue-700 px-6 py-4 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? "Submitting..." : "Submit Issue"}
+              {submitting ? t("Submitting...") : t("Submit Issue")}
             </button>
 
             {message && (
