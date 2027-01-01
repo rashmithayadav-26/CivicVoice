@@ -385,9 +385,7 @@ export default function ReportPage() {
       }
 
       setMessage(
-        error instanceof Error
-          ? `Unable to submit complaint: ${error.message}`
-          : "Unable to submit your complaint. Please try again."
+        `Unable to submit complaint: ${(error as { message?: string }).message}`
       );
     } finally {
       setSubmitting(false);
