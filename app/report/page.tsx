@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import { CIVIC_CATEGORIES } from "../../lib/categories";
 
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
@@ -21,6 +22,9 @@ export default function ReportPage() {
   const [category, setCategory] = useState("");
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
+  const [subcategory, setSubcategory] = useState("");
+  const [aiStatus, setAiStatus] = useState("");
+  const latestPhoto = useRef<File | null>(null);
 
   const [photoName, setPhotoName] = useState("");
   const [photoPreview, setPhotoPreview] = useState("");
@@ -103,9 +107,49 @@ export default function ReportPage() {
     };
 
     reader.readAsDataURL(file);
+    analyze(file);
+  }
+
+  async function analyze(file: File) {
+    latestPhoto.current = file;
+    setAiStatus("AI is reading your photo...");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const body = new FormData();
+      body.append("photo", file);
+      const res = await fetch("/api/analyze-issue", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+        body,
+      });
+      const data = await res.json();
+      if (latestPhoto.current !== file) return;
+      if (!res.ok) {
+        setAiStatus(data.error);
+        return;
+      }
+      setCategory(data.category);
+      setSubcategory(data.subcategory);
+      setDescription(data.description);
+      setAiStatus("✨ AI Suggested (Editable)");
+    } catch {
+      if (latestPhoto.current === file) {
+        setAiStatus("AI is unavailable. Fill the form manually.");
+      }
+    }
+  }
+
+  function clearSuggestion() {
+    latestPhoto.current = null;
+    setCategory("");
+    setSubcategory("");
+    setDescription("");
+    setAiStatus("");
   }
 
   function removePhoto() {
+    latestPhoto.current = null;
+    setAiStatus("");
     setPhotoPreview("");
     setPhotoName("");
     setSelectedPhoto(null);
@@ -178,6 +222,11 @@ export default function ReportPage() {
       return;
     }
 
+    if (!subcategory) {
+      setMessage("Please select a sub-category.");
+      return;
+    }
+
     if (latitude === null || longitude === null) {
       setMessage("Please tap Get Current Location while at the issue spot.");
       return;
@@ -240,6 +289,7 @@ export default function ReportPage() {
         .insert({
           title: cleanTitle,
           category: cleanCategory,
+          subcategory,
           location: cleanLocation,
           latitude,
           longitude,
@@ -261,6 +311,9 @@ export default function ReportPage() {
 
       setTitle("");
       setCategory("");
+      setSubcategory("");
+      setAiStatus("");
+      latestPhoto.current = null;
       setLocation("");
       setDescription("");
       setPhotoName("");
@@ -356,17 +409,40 @@ export default function ReportPage() {
               <select
                 required
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setSubcategory("");
+                }}
                 className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black outline-none focus:border-blue-600"
               >
                 <option value="">Select a category</option>
-                <option value="Roads">Roads and Potholes</option>
-                <option value="Water">Water Supply</option>
-                <option value="Electricity">Streetlights and Electricity</option>
-                <option value="Garbage">Garbage Collection</option>
-                <option value="Drainage">Drainage Problems</option>
-                <option value="Other">Other</option>
+                {Object.keys(CIVIC_CATEGORIES).map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
               </select>
+
+              <select
+                required
+                aria-label="Sub-category"
+                value={subcategory}
+                disabled={!category}
+                onChange={(e) => setSubcategory(e.target.value)}
+                className="mt-3 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-black outline-none focus:border-blue-600"
+              >
+                <option value="">Select a sub-category</option>
+                {(CIVIC_CATEGORIES[category] || []).map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+
+              {aiStatus && (
+                <div className="mt-2 flex items-center justify-between text-sm text-blue-700">
+                  <span>{aiStatus}</span>
+                  <button type="button" onClick={clearSuggestion} className="font-semibold underline">
+                    Clear / Reset
+                  </button>
+                </div>
+              )}
             </div>
 
             <div>
