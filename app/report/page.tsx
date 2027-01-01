@@ -13,6 +13,25 @@ const ALLOWED_PHOTO_TYPES = [
   "image/webp",
 ];
 
+// Resizes large phone photos so they upload quickly and fit the AI limit
+async function shrink(file: File): Promise<File> {
+  try {
+    const image = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+    canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((done) =>
+      canvas.toBlob(done, "image/jpeg", 0.8)
+    );
+    if (!blob) return file;
+    return new File([blob], "photo.jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
 export default function ReportPage() {
   const router = useRouter();
 
@@ -78,10 +97,14 @@ export default function ReportPage() {
     };
   }, [router]);
 
-  function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+  async function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const original = event.target.files?.[0];
 
-    if (!file) return;
+    if (!original) return;
+
+    setMessage("Preparing photo...");
+    const file = await shrink(original);
+    setMessage("");
 
     if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
       setMessage("Please select a JPG, PNG or WebP image.");
