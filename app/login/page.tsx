@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -19,25 +18,31 @@ export default function LoginPage() {
     setMessage("");
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
-    setLoading(false);
-
     if (error) {
+      setLoading(false);
       setMessage(error.message);
       return;
     }
 
-    router.push("/");
+    // Field staff go to their own page
+    const { data: staff } = await supabase
+      .from("staff")
+      .select("user_id")
+      .eq("user_id", data.user.id)
+      .maybeSingle();
+
+    setLoading(false);
+    router.push(staff ? "/staff" : "/");
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
-
         <Link href="/" className="font-semibold text-blue-700">
           ← CivicVoice
         </Link>
@@ -51,12 +56,10 @@ export default function LoginPage() {
         </p>
 
         <form onSubmit={handleLogin} className="mt-8 space-y-5">
-
           <div>
             <label className="mb-2 block font-extrabold text-black">
               Email Address
             </label>
-
             <input
               type="email"
               required
@@ -71,7 +74,6 @@ export default function LoginPage() {
             <label className="mb-2 block font-extrabold text-black">
               Password
             </label>
-
             <input
               type="password"
               required
@@ -95,19 +97,14 @@ export default function LoginPage() {
           >
             {loading ? "Logging in..." : "Login"}
           </button>
-
         </form>
 
         <p className="mt-6 text-center text-sm text-slate-700">
-          Don't have an account?{" "}
-          <Link
-            href="/signup"
-            className="font-bold text-blue-700 hover:underline"
-          >
+          Don&apos;t have an account?{" "}
+          <Link href="/signup" className="font-bold text-blue-700 hover:underline">
             Sign Up
           </Link>
         </p>
-
       </div>
     </main>
   );
