@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "../lib/supabase";
 import { LanguageProvider } from "../lib/language";
 
 // Keeps field staff on their own page
-export default function Template({ children }: { children: React.ReactNode }) {
+function StaffGuard({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const allowed =
@@ -54,4 +54,13 @@ export default function Template({ children }: { children: React.ReactNode }) {
   }, [allowed, path, router]);
 
   return <LanguageProvider>{allowed || ready ? children : null}</LanguageProvider>;
+}
+
+// usePathname() needs a Suspense boundary on dynamic pages such as /issue/[id]
+export default function Template({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={null}>
+      <StaffGuard>{children}</StaffGuard>
+    </Suspense>
+  );
 }
