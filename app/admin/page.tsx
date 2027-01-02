@@ -1,10 +1,10 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import { StatusBadge } from "../../components/shared";
 
 type AdminIssue = {
   id: number;
@@ -20,13 +20,20 @@ type AdminIssue = {
   reporter_email: string;
 };
 
+type Staff = { id: string; email: string };
+
+const LOCKED = ["Awaiting Confirmation", "Resolved"];
+
 export default function AdminPage() {
   const router = useRouter();
 
   const [issues, setIssues] = useState<AdminIssue[]>([]);
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [assigned, setAssigned] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [filter, setFilter] = useState("All");
+  const [search, setSearch] = useState("");
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -51,23 +58,38 @@ export default function AdminPage() {
         return;
       }
 
-      const { data, error } = await supabase.rpc("get_admin_issues");
+      const [list, team, links] = await Promise.all([
+        supabase.rpc("get_admin_issues"),
+        supabase.rpc("list_staff"),
+        supabase.from("issues").select("id, assigned_to"),
+      ]);
 
-      if (error) {
-        setMessage(error.message);
-      } else {
-        setIssues((data ?? []) as AdminIssue[]);
-      }
-
+      setMessage(
+        list.error?.message || team.error?.message || links.error?.message || ""
+      );
+      setIssues((list.data ?? []) as AdminIssue[]);
+      setStaff((team.data ?? []) as Staff[]);
+      setAssigned(
+        Object.fromEntries(
+          (links.data ?? []).map((i) => [i.id, i.assigned_to || ""])
+        )
+      );
       setLoading(false);
     }
 
     loadDashboard();
   }, [router]);
 
+  function setStatus(id: number, status: string) {
+    setIssues((previous) =>
+      previous.map((issue) =>
+        issue.id === id ? { ...issue, status } : issue
+      )
+    );
+  }
+
   async function updateStatus(id: number, status: string) {
     setUpdatingId(id);
-    setMessage("");
 
     const { error } = await supabase
       .from("issues")
@@ -77,26 +99,54 @@ export default function AdminPage() {
     if (error) {
       setMessage(error.message);
     } else {
-      setIssues((previous) =>
-        previous.map((issue) =>
-          issue.id === id ? { ...issue, status } : issue
-        )
-      );
+      setStatus(id, status);
       setMessage("Complaint status updated successfully.");
     }
 
     setUpdatingId(null);
   }
 
-  const filteredIssues =
-    filter === "All"
-      ? issues
-      : issues.filter((issue) => issue.status === filter);
+  async function assign(id: number, person: string) {
+    setUpdatingId(id);
 
-  const total = issues.length;
-  const resolved = issues.filter((i) => i.status === "Resolved").length;
-  const active = total - resolved;
-  const reported = issues.filter((i) => i.status === "Reported").length;
+    const { error } = await supabase.rpc("assign_issue", {
+      p_id: id,
+      p_staff: person,
+    });
+
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setAssigned((previous) => ({ ...previous, [id]: person }));
+      setStatus(id, "In Progress");
+      setMessage("Complaint assigned successfully.");
+    }
+
+    setUpdatingId(null);
+  }
+
+  const q = search.toLowerCase();
+  const filteredIssues = issues.filter(
+    (i) =>
+      (filter === "All" || i.status === filter) &&
+      `${i.id} ${i.title}`.toLowerCase().includes(q)
+  );
+
+  const cards = [
+    { label: "Total Reports", value: issues.length },
+    {
+      label: "Unassigned / Open",
+      value: issues.filter((i) => !assigned[i.id] && !LOCKED.includes(i.status)).length,
+    },
+    {
+      label: "Awaiting Citizen",
+      value: issues.filter((i) => i.status === "Awaiting Confirmation").length,
+    },
+    {
+      label: "Verified Closed",
+      value: issues.filter((i) => i.status === "Resolved").length,
+    },
+  ];
 
   if (loading) {
     return (
@@ -108,6 +158,8 @@ export default function AdminPage() {
     );
   }
 
+  const box = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800";
+
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-8">
       <div className="mx-auto max-w-6xl">
@@ -115,48 +167,36 @@ export default function AdminPage() {
           ← CivicVoice Home
         </Link>
 
-        <div className="mt-6">
-          <h1 className="text-3xl font-bold text-slate-900">
-            Admin Dashboard
-          </h1>
-          <p className="mt-2 text-slate-600">
-            Manage community complaints and track their progress.
-          </p>
-        </div>
+        <h1 className="mt-6 text-3xl font-bold text-slate-900">
+          Admin Dashboard
+        </h1>
+        <p className="mt-2 text-slate-600">
+          Manage community complaints and track their progress.
+        </p>
 
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { label: "Total Complaints", value: total },
-            { label: "Active Complaints", value: active },
-            { label: "Reported", value: reported },
-            { label: "Resolved", value: resolved },
-          ].map((item) => (
+          {cards.map((item) => (
             <div key={item.label} className="rounded-xl bg-white p-5 shadow-sm">
-              <p className="text-sm font-medium text-slate-600">
-                {item.label}
-              </p>
-              <p className="mt-2 text-3xl font-bold text-slate-900">
-                {item.value}
-              </p>
+              <p className="text-sm font-medium text-slate-600">{item.label}</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">{item.value}</p>
             </div>
           ))}
         </div>
 
         <div className="mt-8 rounded-xl bg-white p-5 shadow-sm sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="text-xl font-bold text-slate-900">
-              All Complaints
-            </h2>
-
-            <select
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800"
-            >
+            <h2 className="text-xl font-bold text-slate-900">All Complaints</h2>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search ID or title"
+              className={box}
+            />
+            <select value={filter} onChange={(e) => setFilter(e.target.value)} className={box}>
               <option value="All">All Statuses</option>
-              <option value="Reported">Reported</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Resolved">Resolved</option>
+              {["Reported", "Under Review", "In Progress", "Disputed", ...LOCKED].map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
             </select>
           </div>
 
@@ -168,81 +208,82 @@ export default function AdminPage() {
 
           <div className="mt-6 space-y-5">
             {filteredIssues.length === 0 ? (
-              <p className="py-10 text-center text-slate-600">
-                No complaints found.
-              </p>
+              <p className="py-10 text-center text-slate-600">No complaints found.</p>
             ) : (
-              filteredIssues.map((issue) => (
-                <div
-                  key={issue.id}
-                  className="rounded-xl border border-slate-200 p-5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-blue-700">
-                        Complaint #{issue.id}
-                      </p>
-                      <h3 className="mt-1 text-lg font-bold text-slate-900">
-                        {issue.title}
-                      </h3>
-                      <p className="mt-1 text-sm text-slate-600">
-                        {issue.category} · {issue.location}
-                      </p>
+              filteredIssues.map((issue) => {
+                const locked = LOCKED.includes(issue.status);
+
+                return (
+                  <div key={issue.id} className="rounded-xl border border-slate-200 p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-blue-700">
+                          Complaint #{issue.id}
+                        </p>
+                        <h3 className="mt-1 text-lg font-bold text-slate-900">
+                          {issue.title}
+                        </h3>
+                        <p className="mt-1 text-sm text-slate-600">
+                          {issue.category} · {issue.location}
+                        </p>
+                      </div>
+                      <StatusBadge status={issue.status} />
                     </div>
 
-                    <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-800">
-                      {issue.status}
-                    </span>
-                  </div>
+                    <p className="mt-4 text-slate-700">{issue.description}</p>
 
-                  <p className="mt-4 text-slate-700">
-                    {issue.description}
-                  </p>
-
-                  <div className="mt-4 rounded-lg bg-blue-50 p-4">
-                    <p className="font-semibold text-slate-900">
-                      Reporter Details
-                    </p>
-                    <p className="mt-2 text-sm text-slate-800">
-                      Name: {issue.reporter_name}
-                    </p>
-                    <p className="mt-1 break-all text-sm text-slate-800">
-                      Email: {issue.reporter_email}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-sm text-slate-600">
-                      ❤️ {issue.supporters} supporters
-                      <p className="mt-1">
-                        {new Date(issue.created_at).toLocaleString()}
-                      </p>
+                    <div className="mt-4 rounded-lg bg-blue-50 p-4 text-sm text-slate-800">
+                      <p className="font-semibold text-slate-900">Reporter Details</p>
+                      <p className="mt-2">Name: {issue.reporter_name}</p>
+                      <p className="mt-1 break-all">Email: {issue.reporter_email}</p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
-                      <select
-                        value={issue.status}
-                        disabled={updatingId === issue.id}
-                        onChange={(e) =>
-                          updateStatus(issue.id, e.target.value)
-                        }
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800"
-                      >
-                        <option value="Reported">Reported</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Resolved">Resolved</option>
-                      </select>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="text-sm text-slate-600">
+                        ❤️ {issue.supporters} supporters
+                        <p className="mt-1">{new Date(issue.created_at).toLocaleString()}</p>
+                      </div>
 
-                      <Link
-                        href={`/issue/${issue.id}`}
-                        className="font-semibold text-blue-700 hover:underline"
-                      >
-                        View Complaint
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <select
+                          value={assigned[issue.id] || ""}
+                          disabled={locked || updatingId === issue.id}
+                          onChange={(e) => assign(issue.id, e.target.value)}
+                          className={box}
+                        >
+                          <option value="" disabled>Assign to staff</option>
+                          {staff.map((s) => (
+                            <option key={s.id} value={s.id}>{s.email}</option>
+                          ))}
+                        </select>
+
+                        {!locked && (
+                          <select
+                            value={issue.status}
+                            disabled={updatingId === issue.id}
+                            onChange={(e) => updateStatus(issue.id, e.target.value)}
+                            className={box}
+                          >
+                            {issue.status === "Disputed" && (
+                              <option value="Disputed">Disputed</option>
+                            )}
+                            <option value="Reported">Reported</option>
+                            <option value="Under Review">Under Review</option>
+                            <option value="In Progress">In Progress</option>
+                          </select>
+                        )}
+
+                        <Link
+                          href={`/issue/${issue.id}`}
+                          className="font-semibold text-blue-700 hover:underline"
+                        >
+                          View Complaint
+                        </Link>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
