@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import SimilarReports from "../../components/SimilarReports";
 import { useLanguage } from "../../lib/language";
 import { CIVIC_CATEGORIES } from "../../lib/categories";
 
@@ -45,6 +46,7 @@ export default function ReportPage() {
   const [description, setDescription] = useState("");
   const [subcategory, setSubcategory] = useState("");
   const [aiStatus, setAiStatus] = useState("");
+  const [aiPriority, setAiPriority] = useState<string | null>(null);
   const latestPhoto = useRef<File | null>(null);
 
   const [photoName, setPhotoName] = useState("");
@@ -138,6 +140,7 @@ export default function ReportPage() {
 
   async function analyze(file: File) {
     latestPhoto.current = file;
+    setAiPriority(null);
     setAiStatus("AI is reading your photo...");
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -155,6 +158,7 @@ export default function ReportPage() {
         return;
       }
       setTitle(data.title);
+      setAiPriority(data.priority || null);
       setCategory(data.category);
       setSubcategory(data.subcategory);
       setDescription(data.description);
@@ -332,6 +336,7 @@ export default function ReportPage() {
           title: cleanTitle,
           category: cleanCategory,
           subcategory,
+          ai_priority: aiPriority,
           location: cleanLocation,
           latitude,
           longitude,
@@ -615,6 +620,8 @@ export default function ReportPage() {
                 {description.length}/2000 characters
               </p>
             </div>
+
+            <SimilarReports lat={latitude} lng={longitude} category={category} />
 
             <button
               type="submit"
