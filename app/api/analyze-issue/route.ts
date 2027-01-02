@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         contents: [{
           parts: [
-            { text: `Classify this civic issue photo. Reply as JSON {"title","category","subcategory","description"}. Use only these categories and their sub-categories: ${JSON.stringify(CIVIC_CATEGORIES)}. The title must be under 80 characters. The description must be 2 clear sentences about what is visible. If no civic issue is visible, use empty strings.` },
+            { text: `Classify this civic issue photo. Reply as JSON {"title","priority","category","subcategory","description"}. Use only these categories and their sub-categories: ${JSON.stringify(CIVIC_CATEGORIES)}. priority is "Emergency" (immediate danger to people), "High" or "Normal". The title must be under 80 characters. The description must be 2 clear sentences about what is visible. If no civic issue is visible, use empty strings.` },
             { inline_data: { mime_type: photo.type, data: Buffer.from(await photo.arrayBuffer()).toString("base64") } },
           ],
         }],
@@ -46,6 +46,7 @@ export async function POST(request: Request) {
     }
     return Response.json({
       title: String(out.title || "").slice(0, 100),
+      priority: ["Emergency", "High"].includes(out.priority) ? out.priority : "Normal",
       category: out.category,
       subcategory: out.subcategory,
       description: String(out.description || "").slice(0, 2000),
