@@ -33,6 +33,16 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [filter, setFilter] = useState("All");
+  const [view, setView] = useState("#dashboard");
+  const [auto, setAuto] = useState<Record<number, boolean>>({});
+
+  // The sidebar links change the #hash, which picks the view
+  useEffect(() => {
+    const update = () => setView(window.location.hash || "#dashboard");
+    update();
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
   const [photos, setPhotos] = useState<Record<number, string>>({});
   const [search, setSearch] = useState("");
   const [updatingId, setUpdatingId] = useState<number | null>(null);
@@ -62,7 +72,7 @@ export default function AdminPage() {
       const [list, team, links] = await Promise.all([
         supabase.rpc("get_admin_issues"),
         supabase.rpc("list_staff"),
-        supabase.from("issues").select("id, assigned_to, photo_url"),
+        supabase.from("issues").select("id, assigned_to, photo_url, is_auto_assigned"),
       ]);
 
       setMessage(
@@ -78,6 +88,11 @@ export default function AdminPage() {
       setPhotos(
         Object.fromEntries(
           (links.data ?? []).map((i) => [i.id, i.photo_url || ""])
+        )
+      );
+      setAuto(
+        Object.fromEntries(
+          (links.data ?? []).map((i) => [i.id, i.is_auto_assigned])
         )
       );
       setLoading(false);
@@ -106,6 +121,7 @@ export default function AdminPage() {
       setMessage(error.message);
     } else {
       setAssigned((previous) => ({ ...previous, [id]: person }));
+      setAuto((previous) => ({ ...previous, [id]: false }));
       setStatus(id, "In Progress");
       setMessage("Complaint assigned successfully.");
     }
@@ -150,9 +166,12 @@ export default function AdminPage() {
   const card = "mt-6 rounded-xl border border-slate-200 bg-white";
 
   return (
-    <main id="dashboard" className="p-4 sm:p-6">
-      <h1 className="text-2xl font-bold">Operations Dashboard</h1>
+    <main className="p-4 pb-20 sm:p-6 sm:pb-20">
+      <h1 className="text-2xl font-bold">
+        {view === "#complaints" ? "All Complaints" : view === "#staff" ? "Field Staff" : "Operations Dashboard"}
+      </h1>
 
+      {view === "#dashboard" && (
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {cards.map((item) => (
           <div key={item.label} className="rounded-xl border border-slate-200 bg-white p-4">
@@ -162,9 +181,12 @@ export default function AdminPage() {
         ))}
       </div>
 
+      )}
+
       {message && <p className="mt-4 rounded-lg bg-blue-50 p-3 text-sm">{message}</p>}
 
-      <section id="complaints" className={card}>
+      {view === "#complaints" && (
+      <section className={card}>
         <div className="flex flex-wrap gap-3 p-4">
           <input
             value={search}
@@ -218,6 +240,15 @@ export default function AdminPage() {
                         <option key={p.id} value={p.id}>{p.email}</option>
                       ))}
                     </select>
+                    {assigned[issue.id] && (
+                      <p
+                        className={`mt-1 w-fit rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          auto[issue.id] ? "bg-teal-100 text-teal-800" : "bg-slate-200 text-slate-800"
+                        }`}
+                      >
+                        {auto[issue.id] ? "⚡ Auto-routed" : "👤 Admin assigned"}
+                      </p>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -227,14 +258,17 @@ export default function AdminPage() {
         {filteredIssues.length === 0 && <p className="p-6 text-center">No complaints found.</p>}
       </section>
 
-      <section id="staff" className={card + " p-4"}>
-        <h2 className="text-lg font-bold">Field Staff</h2>
+      )}
+
+      {view === "#staff" && (
+      <section className={card + " p-4"}>
         {staff.map((p) => (
           <p key={p.id} className="mt-2 break-all text-sm">
             {p.email}: {issues.filter((i) => assigned[i.id] === p.id && i.status !== "Resolved").length} open tickets
           </p>
         ))}
       </section>
+      )}
     </main>
   );
 }
